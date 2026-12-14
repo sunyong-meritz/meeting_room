@@ -58,6 +58,10 @@
   .heads div{padding:12px 8px 10px;font-weight:800;font-size:15px;text-align:center}
   .heads div.today{color:var(--accent)}
   .heads div.hol{color:var(--danger)}
+  .heads div.here{color:var(--accent-deep);background:var(--accent-soft)}
+  .heads div.here em{font-style:normal;font-size:11px;font-weight:700;color:#fff;background:var(--accent);border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+  .col.here{background-color:#FBFAFF}
+  .col.here:hover{background-color:#F7F5FF}
   .heads .wd{font-size:inherit;font-weight:inherit}
   .grid{display:grid;grid-template-columns:56px repeat(var(--cols),minmax(0,1fr));position:relative}
   .times div{height:calc(var(--row)*4);font-size:11px;color:var(--muted);text-align:right;padding:0 8px;transform:translateY(-7px)}
@@ -115,6 +119,7 @@
     main{padding:12px 8px 32px}
     .heads div{font-size:13px;padding:8px 2px}
     .heads .wd{font-size:11px;font-weight:500;color:var(--muted)}
+    .heads div.here em{display:block;width:max-content;margin:2px auto 0;font-size:10px}
     .heads div.hol .wd{color:var(--danger)}
     .grid,.heads{grid-template-columns:40px repeat(var(--cols),minmax(0,1fr))}
     .times div{padding:0 4px;font-size:10px}
@@ -212,7 +217,9 @@
   const toKst = iso => { const d = new Date(new Date(iso).getTime() + 9*3600e3); return { date: d.toISOString().slice(0,10), min: d.getUTCHours()*60 + d.getUTCMinutes() }; };
 
   const today = firstWorkday(kstNow().date);
-  const state = { view:"day", room: CONFIG.DEFAULT_WEEK_ROOM, date: today, weekStart: mondayOf(today), events:{}, holidays:{...HOLI_FALLBACK}, loadedAt:null, err:"" };
+  // ?room_no=501 → 주별 기본 회의실로 쓰고, 일별에서는 그 회의실 열을 강조
+  const HERE = (() => { const q = new URLSearchParams(location.search).get("room_no"); return q && ROOMS.includes(q.trim()) ? q.trim() : null; })();
+  const state = { view:"day", room: HERE || CONFIG.DEFAULT_WEEK_ROOM, date: today, weekStart: mondayOf(today), events:{}, holidays:{...HOLI_FALLBACK}, loadedAt:null, err:"" };
 
   // ---------- 링크로 보기 지정: #day, #week-501, #week-503-1, #week-504 ----------
   const hashOf = () => state.view === "week" ? "week-" + state.room : "day";
@@ -336,7 +343,10 @@
     heads.appendChild(document.createElement("div"));
     cols.forEach(c => {
       const h = document.createElement("div");
-      if(state.view === "day") h.textContent = c.room + "호";
+      if(state.view === "day"){
+        h.textContent = c.room + "호";
+        if(c.room === HERE){ h.classList.add("here"); const t = document.createElement("em"); t.textContent = "이 회의실"; h.appendChild(t); }
+      }
       else{
         if(c.date === now.date) h.className = "today";
         if(state.holidays[c.date]) h.classList.add("hol");
@@ -354,6 +364,7 @@
       const col = document.createElement("div"); col.className = "col";
       col.style.height = "calc(var(--row) * " + SLOTS + ")";
       if(c.date < now.date) col.classList.add("past-day");
+      if(state.view === "day" && c.room === HERE) col.classList.add("here");
       col.dataset.room = c.room; col.dataset.date = c.date;
       lanes(state.events[c.room+"|"+c.date] || []).forEach(b => {
         const el = document.createElement("div"); el.className = "bk";
