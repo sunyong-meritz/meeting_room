@@ -389,6 +389,18 @@
     board.appendChild(grid);
   }
 
+  // ---------- 지금 시각 근처로 스크롤 (처음 열 때 · 오늘 버튼) ----------
+  function scrollToNow(){
+    const now = kstNow();
+    if(!columns().some(c => c.date === now.date)) return;
+    const grid = document.querySelector(".grid"), heads = document.querySelector(".heads");
+    if(!grid) return;
+    const m = Math.max(OPEN, Math.min(CLOSE, now.min - 60));          // 지금보다 1시간 앞부터 보이게
+    const px = grid.getBoundingClientRect().top + window.scrollY + grid.offsetHeight * (m - OPEN) / (CLOSE - OPEN);
+    const top = px - $("hdr").offsetHeight - (heads ? heads.offsetHeight : 0) - 8;
+    window.scrollTo({ top: Math.max(0, top), behavior: "auto" });
+  }
+
   // ---------- 빈 칸 드래그(마우스) · 탭(터치) → Claude로 이동 안내 ----------
   function slotAt(col, y){ const r = col.getBoundingClientRect(); return Math.max(0, Math.min(SLOTS-1, Math.floor((y - r.top) / (r.height / SLOTS)))); }
   function attachSelect(col){
@@ -474,7 +486,7 @@
   const shiftWeek = n => { const ws = addDays(state.weekStart, 7*n); if(ws < minWeek()) return; state.weekStart = ws; state.date = ws; render(); load(); };
   $("prevWeek").onclick = () => shiftWeek(-1);
   $("nextWeek").onclick = () => shiftWeek(1);
-  $("todayBtn").onclick = () => { const t = firstWorkday(kstNow().date); const ws = mondayOf(t); const changed = ws !== state.weekStart; state.date = t; state.weekStart = ws; render(); if(changed) load(); };
+  $("todayBtn").onclick = () => { const t = firstWorkday(kstNow().date); const ws = mondayOf(t); const changed = ws !== state.weekStart; state.date = t; state.weekStart = ws; render(); scrollToNow(); if(changed) load(); };
   window.addEventListener("hashchange", () => { applyHash(); render(); });
   window.addEventListener("resize", () => document.documentElement.style.setProperty("--hdr", $("hdr").offsetHeight + "px"));
   document.addEventListener("visibilitychange", () => { if(!document.hidden) load(); });
@@ -495,6 +507,7 @@
   applyHash();
   writeHash();
   render();
+  requestAnimationFrame(scrollToNow);
   load();
 }
 </script>
